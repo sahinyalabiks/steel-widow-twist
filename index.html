@@ -124,7 +124,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 /* ───────────── tuning ───────────── */
 const CFG = {
-  mechSpeed: 2.8, maxHp: 100, scale: 1.2, torsoScale: 1.35, torsoTurn: 3.2, stickDead: .25,
+  mechSpeed: 2.8, maxHp: 100, scale: 1.2, torsoScale: 1.35, torsoTurn: 3.2, torsoSmooth: 22, stickDead: .25,
   camDist: 108, camPitchDeg: 70, camFov: 38, camLookAhead: 3,
   stepTrigger: 1.3, stepAhead: 1.55, stepTime: 0.2, stepHeight: 1.1,
   xpBase: 5, xpPerLevel: 4, maxWeaponLevel: 5,
@@ -134,8 +134,8 @@ const CFG = {
   maxEnemies: 15, hpBarHalf: 3.1, hpBarBack: 5, fireMargin: 2,
 };
 const WEAPONS = {
-  mg:     { name:'Machine Gun',  short:'MG',     tag:'ANTI-LIGHT',               css:'#ffd24a', prefer:'light',   interval:.075, cost:1.3, dmg:7,   mult:{light:1.4, armored:.45}, turn:9, range:18, arc:Math.PI, align:.25,
-            desc:'Turns freely and covers every direction. Best against light units, weak against armor.' },
+  mg:     { name:'Machine Gun',  short:'MG',     tag:'ANTI-LIGHT',               css:'#ffd24a', prefer:'light',   interval:.075, cost:1.3, dmg:7,   mult:{light:1.4, armored:.45}, turn:9, range:18, arc:.8, align:.25,
+            desc:'Wide arc, fast tracking. Best against light units, weak against armor.' },
   cannon: { name:'Heavy Cannon', short:'CANNON', tag:'ANTI-ARMOR',               css:'#ff8a3c', prefer:'armored', interval:.75,  cost:24,  dmg:130, mult:{light:.6, armored:1.6},   turn:3.5, splash:2.4, range:30, arc:.5, align:.1,
             desc:'Costly shells in a narrow arc. Best against armor, inefficient against light units.' },
   flamer: { name:'Flamer',       short:'FLAMER', tag:'ANTI-LIGHT · SHORT RANGE', css:'#ff5a2a', prefer:'light',   interval:.05,  cost:1.4, dmg:5,   mult:{light:1.4, armored:.5}, turn:7, range:8, cone:.4, arc:.9, align:.35,
@@ -321,7 +321,7 @@ function seg(m,a,b){ m.position.copy(a); m.lookAt(b); m.scale.z=a.distanceTo(b);
 function updateMech(dt, moving){
   if(moving) mech.z -= CFG.mechSpeed*dt;
   if(state==='play'){ const st=CFG.torsoTurn*dt;
-    if(stick.a!==null){ const d=stick.a-mech.twist; mech.twist+=clamp(Math.atan2(Math.sin(d),Math.cos(d)),-st,st); }
+    if(stick.a!==null){ const d=stick.a-mech.twist; mech.twist+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*CFG.torsoSmooth); }
     else if(stick.key) mech.twist+=stick.key*st; }
   mech.torso.rotation.y=mech.twist;
   const air=[false,false]; for(const L of mech.legs) if(L.t>=0) air[L.group]=true;
@@ -771,12 +771,13 @@ function buildOptions(){
   for(const id in WEAPONS){ const w=owned.find(o=>o.id===id);
     if(!w) pool.push({kind:'weapon',id,weight:owned.length<2?3:1.6});
     else if(w.lvl<CFG.maxWeaponLevel) pool.push({kind:'up',id,w,weight:1.3}); }
-  for(const id in PERKS) pool.push({kind:'perk',id,weight:1});
+  if(owned.length) for(const id in PERKS) pool.push({kind:'perk',id,weight:1});
   const out=[]; while(out.length<3&&pool.length){ let tot=0; for(const p of pool) tot+=p.weight; let r=rnd(tot), i=0; for(;i<pool.length-1;i++){ r-=pool[i].weight; if(r<=0) break; } out.push(pool.splice(i,1)[0]); }
   return out;
 }
 function startAim(sel){
   state='aim'; if(flameGain) flameGain.gain.value=0;
+  mech.twist=0; mech.torso.rotation.y=0; for(const w of weapons) if(w){ w.ang=w.dir; w.t.rotation.y=w.dir; w.target=null; }
   aimSel = sel!==undefined ? sel : weapons.findIndex(w=>w&&w.def.arc<Math.PI);
   $('aimUI').classList.add('on');
 }
@@ -856,7 +857,7 @@ function reset(){
   for(let i=0;i<4;i++){ const w=weapons[i]; if(w){ mech.torso.remove(w.t); mech.group.remove(w.cone.g); weapons[i]=null; } resetSlot(i); }
   Object.assign(game,fresh());
   mech.z=0; mech.twist=0; stickDrop(); mech.group.visible=true; for(const L of mech.legs) for(const m of [L.up,L.lo,L.knee,L.hipM,L.pad]) m.visible=true;
-  shield.on=false; shield.flash=0; bindSlot(4); addWeapon('mg');
+  shield.on=false; shield.flash=0; bindSlot(4);
   resetFeet(); props.forEach(p=>placeProp(p,rnd(-86,50)));
 }
 $('btnStart').addEventListener('click',()=>{ audioInit(); AC&&AC.resume(); $('ovStart').classList.remove('on'); showPick(true); });
