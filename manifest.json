@@ -1,0 +1,10 @@
+{
+  "name": "Steel Widow: Twist", "short_name": "SW Twist",
+  "start_url": "./index.html", "scope": "./",
+  "display": "fullscreen", "orientation": "portrait",
+  "background_color": "#07090c", "theme_color": "#0c0f13",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
